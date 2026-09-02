@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -11,22 +10,39 @@
 <body class="bg-gray-50 text-gray-800 font-sans">
 
     <div class="max-w-7xl mx-auto p-6">
-        <!-- Header -->
+        <!-- Header & Investor Switcher -->
         <header class="mb-8 text-center">
             <h1 class="text-3xl font-bold text-indigo-700">Clothing Business Tracker</h1>
-            <p class="text-gray-500 mt-1">Track shipments, individual suits, dealer dues, customer receivables, and payment statuses.</p>
+            <p class="text-gray-500 mt-1">Track shipments, auto-generated suit codes, profits, dues, and investor ledgers seamlessly.</p>
+            
+            <!-- Investor Switcher Tabs -->
+            <div class="flex justify-center items-center gap-3 mt-4">
+                <span class="text-sm font-semibold text-gray-600">Active Ledger:</span>
+                <button id="btnMama" onclick="switchInvestor('mama')" class="px-4 py-1.5 rounded-lg text-sm font-bold transition shadow-sm">Mama's Ledger</button>
+                <button id="btnZain" onclick="switchInvestor('zain')" class="px-4 py-1.5 rounded-lg text-sm font-bold transition shadow-sm">Zain's Ledger</button>
+            </div>
         </header>
 
-        <!-- Summary Cards -->
+        <!-- Summary Cards with Dropdowns -->
         <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
             <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
                 <h3 class="text-sm font-medium text-gray-500">Total Capital Invested</h3>
                 <p id="totalInvested" class="text-2xl font-bold text-gray-900 mt-2">PKR 0</p>
             </div>
-            <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
-                <h3 class="text-sm font-medium text-gray-500">Total Profit Earned</h3>
-                <p id="totalProfit" class="text-2xl font-bold text-green-600 mt-2">PKR 0</p>
+            
+            <!-- Interactive Profit Earned Card with Dropdown Toggle -->
+            <div class="bg-white p-6 rounded-xl shadow-sm border border-green-200 relative">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <h3 class="text-sm font-medium text-green-800">Total Profit Earned</h3>
+                        <p id="totalProfit" class="text-2xl font-bold text-green-600 mt-2">PKR 0</p>
+                    </div>
+                    <button onclick="toggleProfitDropdown()" class="text-green-700 hover:text-green-900 font-bold p-1 bg-green-50 rounded-lg border border-green-200 transition">
+                        <span id="profitArrow" class="inline-block transition-transform duration-200 text-sm">▼</span>
+                    </button>
+                </div>
             </div>
+
             <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
                 <h3 class="text-sm font-medium text-gray-500">Total Revenue Collected</h3>
                 <p id="totalRevenue" class="text-2xl font-bold text-indigo-600 mt-2">PKR 0</p>
@@ -46,7 +62,18 @@
             </div>
         </div>
 
-        <!-- Pending Dues Dropdown Detail Panel (Hidden by default) -->
+        <!-- Profit Breakdown Dropdown Detail Panel -->
+        <div id="profitDropdownPanel" class="hidden bg-white p-6 rounded-xl shadow-sm border border-green-200 mb-8 space-y-4">
+            <h2 class="text-lg font-semibold text-green-900 border-b pb-2 flex justify-between items-center">
+                <span>Customer Profit & Revenue Breakdown</span>
+                <span id="profitCount" class="text-xs bg-green-100 text-green-800 px-2.5 py-1 rounded">0 items</span>
+            </h2>
+            <div id="profitBreakdownList" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 max-h-60 overflow-y-auto pr-2">
+                <!-- Populated by JS -->
+            </div>
+        </div>
+
+        <!-- Pending Dues Dropdown Detail Panel -->
         <div id="duesDropdownPanel" class="hidden bg-white p-6 rounded-xl shadow-sm border border-amber-200 mb-8 space-y-6">
             <h2 class="text-lg font-semibold text-amber-900 border-b pb-2">Pending Dues Detailed Ledger</h2>
             
@@ -89,6 +116,11 @@
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-1">Shipment / Market Name</label>
                         <input type="text" id="batchName" required placeholder="e.g., Faisalabad Wholesale Haul" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Suit Code Prefix (Auto-Generated)</label>
+                        <input type="text" id="suitPrefix" required placeholder="e.g., LAWN" oninput="updateAutoCodes()" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none uppercase">
+                        <p class="text-xs text-gray-400 mt-1">System will auto-generate LAWN-1, LAWN-2, etc.</p>
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-1">Total Suits in this Haul</label>
@@ -204,11 +236,46 @@
     <script>
         document.getElementById('purchaseDate').valueAsDate = new Date();
 
-        let batches = JSON.parse(localStorage.getItem('clothing_batches')) || [];
-        let sales = JSON.parse(localStorage.getItem('clothing_sales')) || [];
+        let currentInvestor = 'mama'; // Default investor
+
+        function switchInvestor(investor) {
+            currentInvestor = investor;
+            
+            // Update button styles
+            const btnMama = document.getElementById('btnMama');
+            const btnZain = document.getElementById('btnZain');
+
+            if (investor === 'mama') {
+                btnMama.className = "px-4 py-1.5 rounded-lg text-sm font-bold bg-indigo-600 text-white transition shadow-sm";
+                btnZain.className = "px-4 py-1.5 rounded-lg text-sm font-bold bg-gray-200 text-gray-700 hover:bg-gray-300 transition shadow-sm";
+            } else {
+                btnZain.className = "px-4 py-1.5 rounded-lg text-sm font-bold bg-indigo-600 text-white transition shadow-sm";
+                btnMama.className = "px-4 py-1.5 rounded-lg text-sm font-bold bg-gray-200 text-gray-700 hover:bg-gray-300 transition shadow-sm";
+            }
+
+            renderDashboard();
+        }
+
+        // Initialize default active button style
+        switchInvestor('mama');
+
+        function getBatches() {
+            return JSON.parse(localStorage.getItem(`clothing_batches_${currentInvestor}`)) || [];
+        }
+
+        function getSales() {
+            return JSON.parse(localStorage.getItem(`clothing_sales_${currentInvestor}`)) || [];
+        }
+
+        function saveAndRender(batches, sales) {
+            localStorage.setItem(`clothing_batches_${currentInvestor}`, JSON.stringify(batches));
+            localStorage.setItem(`clothing_sales_${currentInvestor}`, JSON.stringify(sales));
+            renderDashboard();
+        }
 
         function generateSuitInputs() {
             const totalSuits = parseInt(document.getElementById('totalSuits').value) || 0;
+            const prefix = document.getElementById('suitPrefix').value.trim().toUpperCase() || 'SUIT';
             const container = document.getElementById('individualSuitsContainer');
             container.innerHTML = '<p class="text-xs font-semibold text-gray-500">Enter details for each suit below:</p>';
 
@@ -218,12 +285,16 @@
             }
 
             for (let i = 1; i <= totalSuits; i++) {
+                const autoCode = `${prefix}-${i}`;
                 const suitDiv = document.createElement('div');
                 suitDiv.className = "bg-gray-50 p-3 rounded-lg border space-y-2 text-xs";
                 suitDiv.innerHTML = `
-                    <div class="font-bold text-indigo-600">Suit #${i} Details</div>
-                    <div class="grid grid-cols-2 gap-2">
-                        <input type="text" placeholder="Code (e.g., GUL-1)" required id="suit_code_${i}" class="px-2 py-1.5 border rounded bg-white">
+                    <div class="flex justify-between items-center font-bold text-indigo-600">
+                        <span>Suit #${i}</span>
+                        <span class="bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded text-[11px]" id="code_badge_${i}">${autoCode}</span>
+                        <input type="hidden" id="suit_code_${i}" value="${autoCode}">
+                    </div>
+                    <div class="grid grid-cols-1 gap-2">
                         <input type="text" placeholder="Brand (e.g., Gul Ahmed)" required id="suit_brand_${i}" class="px-2 py-1.5 border rounded bg-white">
                     </div>
                     <div class="grid grid-cols-2 gap-2">
@@ -246,14 +317,22 @@
             }
         }
 
+        function updateAutoCodes() {
+            const prefix = document.getElementById('suitPrefix').value.trim().toUpperCase() || 'SUIT';
+            const totalSuits = parseInt(document.getElementById('totalSuits').value) || 0;
+            for (let i = 1; i <= totalSuits; i++) {
+                const badge = document.getElementById(`code_badge_${i}`);
+                const hiddenInput = document.getElementById(`suit_code_${i}`);
+                if (badge && hiddenInput) {
+                    const autoCode = `${prefix}-${i}`;
+                    badge.innerText = autoCode;
+                    hiddenInput.value = autoCode;
+                }
+            }
+        }
+
         document.getElementById('totalSuits').value = 1;
         generateSuitInputs();
-
-        function saveAndRender() {
-            localStorage.setItem('clothing_batches', JSON.stringify(batches));
-            localStorage.setItem('clothing_sales', JSON.stringify(sales));
-            renderDashboard();
-        }
 
         function addBatch(e) {
             e.preventDefault();
@@ -302,31 +381,40 @@
                 suits
             };
 
+            let batches = getBatches();
+            let sales = getSales();
             batches.push(newBatch);
+
             document.getElementById('batchForm').reset();
             document.getElementById('purchaseDate').valueAsDate = new Date();
             document.getElementById('totalSuits').value = 1;
             generateSuitInputs();
-            saveAndRender();
+            saveAndRender(batches, sales);
         }
 
         function deleteBatch(id) {
+            let batches = getBatches();
+            let sales = getSales();
             batches = batches.filter(b => b.id !== id);
             sales = sales.filter(s => s.batchId !== id);
-            saveAndRender();
+            saveAndRender(batches, sales);
         }
 
         function toggleDealerStatus(batchId, suitCode) {
+            let batches = getBatches();
+            let sales = getSales();
             const batch = batches.find(b => b.id === batchId);
             if (!batch) return;
             const suit = batch.suits.find(s => s.code === suitCode);
             if (!suit) return;
 
             suit.dealerStatus = suit.dealerStatus === 'Paid' ? 'Unpaid' : 'Paid';
-            saveAndRender();
+            saveAndRender(batches, sales);
         }
 
         function toggleCustomerStatus(saleId) {
+            let batches = getBatches();
+            let sales = getSales();
             const sale = sales.find(s => s.id === saleId);
             if (!sale) return;
 
@@ -340,7 +428,7 @@
                 }
             }
 
-            saveAndRender();
+            saveAndRender(batches, sales);
         }
 
         function toggleDropdown(batchId) {
@@ -367,7 +455,20 @@
             }
         }
 
+        function toggleProfitDropdown() {
+            const panel = document.getElementById('profitDropdownPanel');
+            const arrow = document.getElementById('profitArrow');
+            if (panel.classList.contains('hidden')) {
+                panel.classList.remove('hidden');
+                arrow.classList.add('rotate-180');
+            } else {
+                panel.classList.add('hidden');
+                arrow.classList.remove('rotate-180');
+            }
+        }
+
         function openSaleModal(batchId) {
+            let batches = getBatches();
             const batch = batches.find(b => b.id === batchId);
             if (!batch) return;
 
@@ -419,6 +520,9 @@
             const actualSellingPrice = parseFloat(document.getElementById('actualSellingPrice').value);
             const customerPaymentStatus = document.getElementById('customerPaymentStatus').value;
 
+            let batches = getBatches();
+            let sales = getSales();
+
             const batch = batches.find(b => b.id === batchId);
             if (!batch) return;
 
@@ -449,10 +553,13 @@
 
             sales.push(newSale);
             closeModal();
-            saveAndRender();
+            saveAndRender(batches, sales);
         }
 
         function deleteSale(saleId) {
+            let batches = getBatches();
+            let sales = getSales();
+
             const sale = sales.find(s => s.id === saleId);
             if (sale) {
                 const batch = batches.find(b => b.id === sale.batchId);
@@ -468,22 +575,40 @@
                 }
             }
             sales = sales.filter(s => s.id !== saleId);
-            saveAndRender();
+            saveAndRender(batches, sales);
         }
 
         function renderDashboard() {
+            let batches = getBatches();
+            let sales = getSales();
+
             let totalInvested = 0;
             let totalDealerDues = 0;
-            let totalCustomerDues = 0;
-
-            let dealerDuesHTML = '';
-            let dealerDuesCount = 0;
 
             batches.forEach(b => {
                 b.suits.forEach(s => {
                     totalInvested += s.totalSuitCost;
                     if (s.dealerStatus === 'Unpaid') {
                         totalDealerDues += s.costPrice;
+                    }
+                });
+            });
+
+            let totalCustomerDues = 0;
+            sales.forEach(s => {
+                if (s.customerPaymentStatus === 'Unpaid') {
+                    totalCustomerDues += s.actualSellingPrice;
+                }
+            });
+
+            const totalDues = totalDealerDues + totalCustomerDues;
+
+            // Render Dealer Dues List
+            let dealerDuesHTML = '';
+            let dealerDuesCount = 0;
+            batches.forEach(b => {
+                b.suits.forEach(s => {
+                    if (s.dealerStatus === 'Unpaid') {
                         dealerDuesCount++;
                         dealerDuesHTML += `
                             <div class="bg-amber-50 p-2.5 rounded border border-amber-200 text-xs flex justify-between items-center">
@@ -500,19 +625,15 @@
                     }
                 });
             });
-
-            if (dealerDuesCount === 0) {
-                dealerDuesHTML = `<p class="text-xs text-gray-400 italic py-2">No pending dealer dues.</p>`;
-            }
+            if (dealerDuesCount === 0) dealerDuesHTML = `<p class="text-xs text-gray-400 italic py-2">No pending dealer dues.</p>`;
             document.getElementById('dealerDuesList').innerHTML = dealerDuesHTML;
             document.getElementById('dealerDuesCount').innerText = `${dealerDuesCount} items`;
 
+            // Render Customer Dues List
             let customerDuesHTML = '';
             let customerDuesCount = 0;
-
             sales.forEach(s => {
                 if (s.customerPaymentStatus === 'Unpaid') {
-                    totalCustomerDues += s.actualSellingPrice;
                     customerDuesCount++;
                     customerDuesHTML += `
                         <div class="bg-red-50 p-2.5 rounded border border-red-200 text-xs flex justify-between items-center">
@@ -528,21 +649,38 @@
                     `;
                 }
             });
-
-            if (customerDuesCount === 0) {
-                customerDuesHTML = `<p class="text-xs text-gray-400 italic py-2">No pending customer receivables.</p>`;
-            }
+            if (customerDuesCount === 0) customerDuesHTML = `<p class="text-xs text-gray-400 italic py-2">No pending customer receivables.</p>`;
             document.getElementById('customerDuesList').innerHTML = customerDuesHTML;
             document.getElementById('customerDuesCount').innerText = `${customerDuesCount} items`;
 
-            const totalDues = totalDealerDues + totalCustomerDues;
-
+            // Render Profit Breakdown List
+            let profitBreakdownHTML = '';
             let totalProfit = 0;
             let totalRevenue = 0;
+
             sales.forEach(s => {
                 totalProfit += s.profit;
                 totalRevenue += s.actualSellingPrice;
+                profitBreakdownHTML += `
+                    <div class="bg-green-50 p-3 rounded-lg border border-green-200 text-xs shadow-sm space-y-1">
+                        <div class="flex justify-between font-bold text-gray-900">
+                            <span class="text-green-900">${s.customerName}</span>
+                            <span class="text-indigo-600">${s.suitCode}</span>
+                        </div>
+                        <p class="text-gray-600">${s.suitBrand} (${s.suitType})</p>
+                        <div class="flex justify-between items-center pt-1 border-t border-green-200 text-xs">
+                            <span class="text-gray-500">Sold: PKR ${s.actualSellingPrice.toLocaleString()}</span>
+                            <span class="font-bold text-green-700">+PKR ${s.profit.toLocaleString()}</span>
+                        </div>
+                    </div>
+                `;
             });
+
+            if (sales.length === 0) {
+                profitBreakdownHTML = `<p class="text-xs text-gray-400 italic py-2 col-span-full text-center">No sales recorded yet.</p>`;
+            }
+            document.getElementById('profitBreakdownList').innerHTML = profitBreakdownHTML;
+            document.getElementById('profitCount').innerText = `${sales.length} items`;
 
             document.getElementById('totalInvested').innerText = `PKR ${totalInvested.toLocaleString()}`;
             document.getElementById('totalProfit').innerText = `PKR ${totalProfit.toLocaleString()}`;
@@ -693,8 +831,6 @@
                 });
             }
         }
-
-        renderDashboard();
     </script>
 </body>
 </html>
